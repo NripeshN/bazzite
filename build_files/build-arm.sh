@@ -765,4 +765,4 @@ done
 restore_kernel_install_tools
 trap - EXIT
 
-/ctx/cleanup
+/ctx/arm/cleanup.sh

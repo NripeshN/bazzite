@@ -3,6 +3,13 @@ ACTION="$1"
 
 source /etc/default/cec-control
 
+# Only the dGPU/external-adapter mode should use this legacy script. Native
+# mode is handled by cecd/SteamOS Manager and must not race this script.
+CEC_MODE=${CEC_MODE:-dgpu}
+if [[ "$CEC_MODE" == "native" || "$CEC_MODE" == "cecd" ]]; then
+    exit 0
+fi
+
 # OVERRIDE WITH DEFAULTS IF NOT SET
 CEC_TVID=${CEC_TVID:-0}
 CEC_WAKE=${CEC_WAKE:-true}
@@ -10,6 +17,7 @@ CEC_SETSOURCE=${CEC_SETSOURCE:-true}
 CEC_ONPOWEROFF_STANDBY=${CEC_ONPOWEROFF_STANDBY:-true}
 CEC_ONSLEEP_STANDBY=${CEC_ONSLEEP_STANDBY:-false}
 CEC_OSD_NAME=${CEC_OSD_NAME:-$(hostname)}
+CEC_CLIENT_TIMEOUT=${CEC_CLIENT_TIMEOUT:-30}
 
 # Auto-detect which CEC backend to use
 # If /dev/cec* exists -> kernel CEC (GPU native) -> use cec-ctl
@@ -27,12 +35,12 @@ for cec_dev in /dev/cec*; do
 done
 
 args=()
-args+=(--single-command)
-args+=(--log-level 1)
-args+=(--osd-name "$CEC_OSD_NAME")
+args+=( "--single-command" )
+args+=( "--log-level 1" )
+args+=( "--osd-name $CEC_OSD_NAME" )
 
 # Conditionally apply a port number override if one is set
-[[ -n "$CEC_PORT_NUMBER" ]] && args+=(--port "$CEC_PORT_NUMBER")
+[[ -n "$CEC_PORT_NUMBER" ]] && args+=( "--port $CEC_PORT_NUMBER" )
 
 # Helper functions to send activate and standby messages to the CEC bus
 # We loop through TVIDs to cover cases where you might have multiple devices
@@ -42,14 +50,18 @@ function perform_standby {
         # Kernel CEC path
         cec-ctl -d "$CEC_DEVICE" --playback 2>/dev/null || true
         
-        for id in $CEC_TVID; do
+        for id in ${CEC_TVID[@]}; do
             cec-ctl -d "$CEC_DEVICE" --to "$id" --standby 2>/dev/null || \
                 echo "Warning: Failed to send standby to CEC device $id" >&2
+            
+            #delay after sending standby command, to prevent the TV's Standby response
+            #from being saved during the suspend process, and causing re-suspend on wake
+            sleep 5
         done
     else
         # libcec path
-        for id in $CEC_TVID; do
-            echo "standby $id" | cec-client "${args[@]}"
+        for id in ${CEC_TVID[@]}; do
+            echo "standby $id" | timeout -k 5 "$CEC_CLIENT_TIMEOUT" cec-client ${args[@]}
         done
     fi
 }
@@ -59,12 +71,14 @@ function perform_activate {
         # Kernel CEC path
         cec-ctl -d "$CEC_DEVICE" --playback 2>/dev/null || true
         
-        for id in $CEC_TVID; do
+        for id in ${CEC_TVID[@]}; do
             cec-ctl -d "$CEC_DEVICE" --to "$id" --image-view-on 2>/dev/null || \
                 echo "Warning: Failed to send image-view-on to CEC device $id" >&2
         done
         
         if [ "$CEC_SETSOURCE" = true ]; then
+            # Add a short delay so that the CEC device has time to acknowledge this command
+            sleep 0.1
             # Get our physical address if we are setting source
             local phys_addr=$(cec-ctl -d "$CEC_DEVICE" 2>/dev/null | grep "Physical Address" | awk '{print $4}')
             if [[ -n "$phys_addr" ]]; then
@@ -73,12 +87,12 @@ function perform_activate {
         fi
     else
         # libcec path
-        for id in $CEC_TVID; do
-            echo "on $id" | cec-client "${args[@]}"
+        for id in ${CEC_TVID[@]}; do
+            echo "on $id" | timeout -k 5 "$CEC_CLIENT_TIMEOUT" cec-client ${args[@]}
         done
 
         if [ "$CEC_SETSOURCE" = true ]; then
-            echo "as" | cec-client "${args[@]}"
+            echo "as" | timeout -k 5 "$CEC_CLIENT_TIMEOUT" cec-client ${args[@]}
         fi
     fi
 }
