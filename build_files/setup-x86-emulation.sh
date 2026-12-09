@@ -216,4 +216,4 @@ fi
 CHECK_EOF
 chmod +x /usr/lib/bazzite/scripts/check-x86-emulation.sh
 
-/ctx/cleanup
+/ctx/arm/cleanup.sh
