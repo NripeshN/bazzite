@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 
 # Script version
-VER=34
+VER=36
 # Allows to version the manager based on its contents.
 # Bump VER whenever we want to trigger a run explicitly event though the script is not changed.
 SCRIPT_HASH=$(tr -d '[:space:]' <"$0" | sha256sum | cut -d ' ' -f 1)
@@ -33,11 +33,6 @@ flatpak remote-modify --system --enable flathub || :
 flatpak remote-modify --disable fedora || :
 flatpak remote-modify --disable fedora-testing || :
 
-# Filter out references from Flathub remote
-if [[ -f /usr/share/ublue-os/flatpak-blocklist ]]; then
-  flatpak remote-modify --system --filter=/usr/share/ublue-os/flatpak-blocklist flathub
-fi
-
 # Remove Bazzite Portal Flatpak Leftovers if present
 flatpak uninstall --system --assumeyes com.github.yafti.gtk || :
 flatpak uninstall --system --assumeyes io.github.xxjsonderuloxx.yafti-gtk || :
@@ -51,6 +46,12 @@ flatpak override \
 flatpak override \
   --system \
   --env=MOZ_USE_XINPUT2=1 \
+  org.mozilla.firefox
+
+# Native Messaging Proxy for Firefox
+flatpak override \
+  --system \
+  --talk-name=org.freedesktop.NativeMessagingProxy \
   org.mozilla.firefox
 
 # Fix printing on LibreOffice
@@ -117,6 +118,10 @@ FIREFOX_SYSTEMCONFIG_DIR="/var/lib/flatpak/extension/org.mozilla.firefox.systemc
 mkdir -p "$FIREFOX_SYSTEMCONFIG_DIR"
 rm -f "$FIREFOX_SYSTEMCONFIG_DIR"/*bazzite*.js
 /usr/bin/cp -rf /usr/share/ublue-os/firefox-config/* "$FIREFOX_SYSTEMCONFIG_DIR"/
+
+# Unpin known runtimes added by older ISOs and remove unused runtimes
+xargs -L 1 -a /usr/share/ublue-os/bazzite-flatpak-eol flatpak pin --system --remove &>/dev/null || :
+flatpak uninstall --system --unused --assumeyes || :
 
 mkdir -p /etc/bazzite
 echo "$VER" > "$VER_FILE"

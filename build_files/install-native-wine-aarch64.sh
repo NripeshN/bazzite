@@ -683,4 +683,4 @@ remove_package_list_file "${required_build_cleanup_list}"
 remove_package_list_file "${optional_build_cleanup_list}"
 remove_package_list_file "${odbc_build_cleanup_list}"
 
-/ctx/cleanup
+/ctx/arm/cleanup.sh

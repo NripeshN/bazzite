@@ -29,13 +29,32 @@ else
     podman pull "$INSTALL_IMAGE_PAYLOAD"
 fi
 
+# Determine desktop environment
+if [[ ${BASE_IMAGE} == *-gnome* ]]; then
+    desktop_env="gnome"
+else
+    desktop_env="kde"
+fi
+
+# Copy system files
+echo "Copying shared system files..."
+cp -a /src/system_files/shared/. /
+
+if [[ "$desktop_env" == "gnome" ]]; then
+    echo "Copying GNOME-specific system files..."
+    cp -a /src/system_files/gnome/. /
+elif [[ "$desktop_env" == "kde" ]]; then
+    echo "Copying KDE-specific system files..."
+    cp -a /src/system_files/kde/. /
+fi
+
 # Run the preinitramfs hook
 "$SCRIPT_DIR/titanoboa_hook_preinitramfs.sh"
 
 # Install dracut-live and regenerate the initramfs
 dnf install -y dracut-live
 kernel=$(kernel-install list --json pretty | jq -r '.[] | select(.has_kernel == true) | .version')
-DRACUT_NO_XATTR=1 dracut -v --force --zstd --reproducible --no-hostonly \
+DRACUT_NO_XATTR=1 dracut -v --force --reproducible --no-hostonly \
     --add "dmsquash-live dmsquash-live-autooverlay" \
     "/usr/lib/modules/${kernel}/initramfs.img" "${kernel}"
 
@@ -51,12 +70,38 @@ systemctl enable livesys.service livesys-late.service
 # Run the postrootfs hook
 "$SCRIPT_DIR/titanoboa_hook_postrootfs.sh"
 
+# Copy system files
+echo "Copying overrides of system files..."
+cp -af /src/system_files/overrides/. /
+
 # image-builder needs gcdx64.efi
 dnf install -y grub2-efi-x64-cdboot
 
 # image-builder expects the EFI directory to be in /boot/efi
 mkdir -p /boot/efi
 cp -av /usr/lib/efi/*/*/EFI /boot/efi/
+
+# Copy in the iso config for image-builder
+mkdir -p /usr/lib/bootc-image-builder
+cp /src/iso.yaml /usr/lib/bootc-image-builder/iso.yaml
+
+if [[ $(arch) == "x86_64" ]]; then
+  dnf -y install memtest86+
+  cp -av "/usr/lib64/memtest86+/memtest86+x64.efi" /boot/efi/EFI/BOOT
+  # we don't need it
+  rm /boot/memtest86+x64.bin
+  yq -i '
+    .grub2.entries += [
+      {
+        "name": "Memory Test (memtest86+) (Turn off Secure Boot in BIOS/UEFI Firmware Settings)",
+        "linux": "/EFI/BOOT/memtest86+x64.efi"
+      }
+    ] | (.grub2.entries[].name, .grub2.entries[].linux) style="double"
+  ' /usr/lib/bootc-image-builder/iso.yaml
+fi
+
+# debug remove me
+cat /usr/lib/bootc-image-builder/iso.yaml
 
 # Remove fallback efi
 cp -v /boot/efi/EFI/fedora/grubx64.efi /boot/efi/EFI/BOOT/fbx64.efi # NOTE: remove this line if breaks bootloader
@@ -101,9 +146,9 @@ WantedBy=multi-user.target
 EOF
 systemctl enable var-lib-flatpak.mount
 
-# Copy in the iso config for image-builder
-mkdir -p /usr/lib/bootc-image-builder
-cp /src/iso.yaml /usr/lib/bootc-image-builder/iso.yaml
+# systemd-tmpfiles fails to label the install target when /mnt is a symlink
+rm /mnt
+mkdir /mnt
 
 # Clean up dnf cache to save space
 dnf clean all

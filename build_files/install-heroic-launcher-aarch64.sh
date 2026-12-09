@@ -301,4 +301,4 @@ if command -v legendary >/dev/null 2>&1; then
     echo "  legendary (Epic Games CLI): $(command -v legendary)"
 fi
 
-/ctx/cleanup
+/ctx/arm/cleanup.sh

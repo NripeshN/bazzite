@@ -37,20 +37,19 @@ setup-decky ACTION="":
       export HOME=$(getent passwd ${SUDO_USER:-$USER} | cut -d: -f6)
       if [ ! -L "/home/deck" ] && [ ! -e "/home/deck" ]  && [ "$HOME" != "/home/deck" ]; then
         echo "Making a /home/deck symlink to fix plugins that do not use environment variables."
-        sudo -A ln -sf "$HOME" /home/deck
+        sudo ln -sf "$HOME" /home/deck
       fi
-      curl -L https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh |
-        sed 's|sudo|sudo -A |g' | sh
-      sudo -A chcon -R -t bin_t $HOME/homebrew/services/PluginLoader
+      curl -L https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh | sh
+      sudo chcon -R -t bin_t $HOME/homebrew/services/PluginLoader
     }
     install_prerelease() {
       export HOME=$(getent passwd ${SUDO_USER:-$USER} | cut -d: -f6)
       if [ ! -L "/home/deck" ] && [ ! -e "/home/deck" ]  && [ "$HOME" != "/home/deck" ]; then
         echo "Making a /home/deck symlink to fix plugins that do not use environment variables."
-        sudo -A ln -sf "$HOME" /home/deck
+        sudo ln -sf "$HOME" /home/deck
       fi
       curl -L https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_prerelease.sh | sh
-      sudo -A chcon -R -t bin_t $HOME/homebrew/services/PluginLoader
+      sudo chcon -R -t bin_t $HOME/homebrew/services/PluginLoader
     }
     uninstall() {
       echo "Uninstalling Decky Loader..."
@@ -412,7 +411,7 @@ get-framegen ACTION="":
     REPO_OWNER="xXJSONDeruloXx"
     REPO_NAME="Decky-Framegen"
     PLUGIN_NAME="Decky-Framegen"
-    FILENAME="Decky.Framegen.zip"
+    FILENAME="Decky-Framegen.zip"
     PLUGIN_BASE_DIR="$HOME/homebrew/plugins"
     PLUGIN_DIR="$HOME/homebrew/plugins/Decky-Framegen"
     get_status_token() {
@@ -461,14 +460,15 @@ get-framegen ACTION="":
             echo "Removing existing $PLUGIN_NAME directory..."
             sudo rm -rf "$PLUGIN_DIR"
         fi
-        echo "Downloading $PLUGIN_NAME from $plugin_url..."
-        local temp_file="plugin_file"
-        if ! timeout 60 curl -L -o "$temp_file" "$plugin_url"; then
-            echo "Download failed or timed out!"
-            cd - > /dev/null
-            rm -rf "$temp_dir"
-            return 1
-        fi
+       echo "Downloading $PLUGIN_NAME from $plugin_url..."
+       local temp_file="$FILENAME"
+
+       if ! timeout 120 curl -L -o "$temp_file" "$plugin_url"; then
+           echo "Download failed or timed out!"
+           cd - > /dev/null
+           rm -rf "$temp_dir"
+           return 1
+       fi
         echo "Extracting $PLUGIN_NAME..."
         if [[ "$plugin_url" == *.tar.gz ]]; then
             if ! tar -xzf "$temp_file"; then
