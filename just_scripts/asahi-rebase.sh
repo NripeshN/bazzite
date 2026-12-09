@@ -39,7 +39,7 @@ export LC_ALL=C.UTF-8
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-ATOMIC_BASE="quay.io/fedora-asahi-remix-atomic-desktops/base-atomic:43"
+ATOMIC_BASE="quay.io/fedora-asahi-remix-atomic-desktops/base-atomic:45"
 PODMAN_STORAGE_CONF="/etc/containers/storage.conf"
 PODMAN_STORAGE_CONF_BACKUP=""
 PODMAN_STORAGE_OVERRIDE_ACTIVE=0
@@ -222,7 +222,7 @@ probe_external_podman_driver() {
     fi
 
     sudo tee "${probe_dir}/context/Containerfile" > /dev/null << 'EOF'
-FROM quay.io/fedora/fedora:43
+FROM quay.io/fedora/fedora:45
 RUN dd if=/dev/zero of=/probe-layer-1.bin bs=1M count=32 status=none
 RUN dd if=/dev/zero of=/probe-layer-2.bin bs=1M count=32 status=none
 EOF
@@ -233,7 +233,7 @@ EOF
 
     if sudo env TMPDIR="${probe_tmp}" TMP="${probe_tmp}" TEMP="${probe_tmp}" CONTAINERS_TMPDIR="${probe_tmp}" \
         podman --root "${probe_root}" --runroot "${probe_runroot}" --storage-driver "${driver}" \
-        pull --platform linux/arm64 quay.io/fedora/fedora:43 2>&1 | tee "${probe_log}" >/dev/null && \
+        pull --platform linux/arm64 quay.io/fedora/fedora:45 2>&1 | tee "${probe_log}" >/dev/null && \
         sudo env TMPDIR="${probe_tmp}" TMP="${probe_tmp}" TEMP="${probe_tmp}" CONTAINERS_TMPDIR="${probe_tmp}" \
         podman --root "${probe_root}" --runroot "${probe_runroot}" --storage-driver "${driver}" \
         build \
@@ -1126,7 +1126,7 @@ else
         --platform linux/arm64 \
         -f Containerfile.arm \
         --build-arg BASE_IMAGE_NAME=kinoite \
-        --build-arg FEDORA_VERSION=43 \
+        --build-arg FEDORA_VERSION=45 \
         --build-arg IMAGE_NAME="${IMAGE_NAME}" \
         --build-arg IMAGE_VENDOR=nripeshn \
         --build-arg KERNEL_VARIANT="${KERNEL_VARIANT}" \

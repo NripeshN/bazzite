@@ -55,9 +55,9 @@ jobs:
       fail-fast: false
       matrix:
         base_image_name: [kinoite, silverblue]
-        fedora_version: [42]
+        fedora_version: [45]
         include:
-          - fedora_version: 42
+          - fedora_version: 45
             is_latest_version: true
             is_stable_version: true
     steps:
