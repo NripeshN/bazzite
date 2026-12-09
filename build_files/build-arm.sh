@@ -292,7 +292,9 @@ vendor_enable_user_unit() {
 # as a fallback — this is standard practice for OCI container builds where
 # packages come from a known-trusted source (the base image's configured repos).
 for gpg_key in /etc/pki/rpm-gpg/RPM-GPG-KEY-*; do
-    [[ -f "$gpg_key" ]] && rpm --import "$gpg_key" 2>/dev/null || true
+    if [[ -f "$gpg_key" ]]; then
+        rpm --import "$gpg_key" 2>/dev/null || true
+    fi
 done
 for copr_repo in /etc/yum.repos.d/_copr*.repo; do
     [[ -f "$copr_repo" ]] || continue
